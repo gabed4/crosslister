@@ -173,7 +173,12 @@ function onMsg(m, sender, reply) {
       return;
     }
     if (m.type === 'checkSales' && m.site === 'ebay') { checkEbaySales(true); return; }
-    if (m.type === 'checkSales') { if (m.site === 'vinted') checkVintedSales(true); else checkDepopSales(true); return; }
+    if (m.type === 'ebayAmounts') {
+      try { send({ type: 'ebayAmounts', ok: true, rows: await ebayOrderAmounts(Number(m.days) || 14), all: !!m.all }); }
+      catch (e) { send({ type: 'ebayAmounts', ok: false, msg: e.message || String(e), all: !!m.all }); }
+      return;
+    }
+    if (m.type === 'checkSales') { if (m.site === 'vinted') checkVintedSales(true); else checkDepopSales(true, !!m.all); return; }
     if (m.type === 'readOrders') { readOrders(m.ids); return; }
     if (m.type === 'salesSettings') {
       const every = [0, 15, 30, 60].includes(Number(m.every)) ? Number(m.every) : 30;
@@ -420,6 +425,13 @@ async function checkEbaySales(manual) {
       for (const x of sales) notify('ebay-' + x.orderId + '-' + x.sku, 'Sold on eBay', 'An item you crosslisted sold on eBay. Open the dashboard to remove it from your other sites.');
     }
     r = { at: Date.now(), ok: true, msg: '', found: sales.length };
+    // What you received for recent orders (fees can change until an order settles). Sent only when it changed.
+    try {
+      const rows = await ebayOrderAmounts(14);
+      const key = JSON.stringify(rows);
+      const { ebayAmountsKey } = await chrome.storage.local.get('ebayAmountsKey');
+      if (rows.length && key !== ebayAmountsKey) { send({ type: 'ebayAmounts', ok: true, rows }); await chrome.storage.local.set({ ebayAmountsKey: key }); }
+    } catch {}
   } catch (e) {
     r = { at: Date.now(), ok: false, msg: String(e.message || e).slice(0, 200), found: 0 };
   }
@@ -446,7 +458,7 @@ chrome.notifications.onClicked.addListener((id) => {
 });
 
 // Opens your Depop Sold page in a background tab, reads the list, then closes the tab.
-async function checkDepopSales(manual) {
+async function checkDepopSales(manual, all) {
   await loadJobs();
   // One Crosslister tab on Depop at a time: skip while filling, deleting or importing.
   for (const j of jobs.values()) {
@@ -457,18 +469,18 @@ async function checkDepopSales(manual) {
   }
   await closeFinished();
   const tab = await chrome.tabs.create({ url: SOLD_URL, active: false });
-  jobs.set(tab.id, { kind: 'sales', manual: !!manual, at: Date.now() });
+  jobs.set(tab.id, { kind: 'sales', manual: !!manual, all: !!all, at: Date.now() });
   await saveJobs();
-  // Give up after 60 seconds.
+  // Give up after 60 seconds (4 minutes when reading every older sale).
   setTimeout(async () => {
     await loadJobs();
     const j = jobs.get(tab.id);
     if (j && j.kind === 'sales') {
       jobs.delete(tab.id); await saveJobs();
       chrome.tabs.remove(tab.id).catch(() => {});
-      salesDone({ ok: false, msg: 'Depop\u2019s Sold page didn\u2019t load within 60 seconds.' }, j.manual);
+      salesDone({ ok: false, msg: all ? 'Reading all your Depop sales took longer than 4 minutes.' : 'Depop\u2019s Sold page didn\u2019t load within 60 seconds.' }, j.manual);
     }
-  }, 60000);
+  }, all ? 240000 : 60000);
 }
 
 async function onSalesResult(tabId, m) {
@@ -485,7 +497,7 @@ async function onSalesResult(tabId, m) {
   for (const x of fresh) notify('depop-' + x.id, 'Sold on Depop', (x.count > 1 ? x.count + ' items' : '1 item') + (x.total ? ' \u00b7 ' + x.total : '') + (x.ship ? ' \u00b7 ' + x.ship : ''));
   for (const x of sales) seen.add(x.id);
   await chrome.storage.local.set({ depopSeen: [...seen].slice(-1000) });
-  salesDone({ ok: true, sales, fresh: fresh.length }, j.manual);
+  salesDone({ ok: true, sales, fresh: fresh.length, all: !!j.all }, j.manual);
 }
 
 async function salesDone(r, manual) {

@@ -1,11 +1,11 @@
 {
-  "version": "0.9.0",
-  "notes": "Friends can connect eBay with one button, no developer keys needed.",
-  "shell": 2,
-  "minShell": 2,
+  "version": "0.10.0",
+  "notes": "Sales show what you actually received: Depop's order total and eBay's price minus fees.",
+  "shell": 3,
+  "minShell": 3,
   "files": {
     "depop.js": {
-      "sha256": "5b680ad5951a43761878c4e65bfef5879c7373e423dc84c30422e6c1fbd69f6f"
+      "sha256": "f7d44d6a6a5deeb6115e4cfdcbdaaff6e676ac92d356145b069dcd03a258d192"
     },
     "vinted.js": {
       "sha256": "01cbcffb389873fe1af92c396bfc3f14a9fe0bd7721640a7182252f70a6ef042"

@@ -5,7 +5,7 @@
   if (job.kind === 'fill' && location.pathname.startsWith('/products/create')) fill(job);
   if (job.kind === 'import') importShop(job);
   if (job.kind === 'delete') deleteOld(job);
-  if (job.kind === 'sales') readSales();
+  if (job.kind === 'sales') readSales(job);
   if (job.kind === 'order') readOrder(job);
 })();
 
@@ -220,13 +220,25 @@ function doneSlug() {
 // ---------- check sales ----------
 // Reads the order rows on your Selling Hub > Sold page. Only the order number, date, ship-by text,
 // total, item count and photo IDs are read; buyer names and addresses are not.
-async function readSales() {
+// With job.all (filling in amounts for older sales) it scrolls down slowly until no more orders load.
+async function readSales(job = {}) {
   const done = (o) => chrome.runtime.sendMessage({ type: 'salesResult', ...o }).catch(() => {});
   if (!location.pathname.startsWith('/sellinghub/sold-items')) { done({ ok: false, msg: 'Depop didn\u2019t open your Sold page. You may be signed out of Depop in Chrome.' }); return; }
   const links = () => [...document.querySelectorAll('a[href^="/sellinghub/sold-items/"]')].filter((a) => /sold-items\/\d+\//.test(a.getAttribute('href')));
   const ok = await waitFor(() => links().length || /no sold items|haven.t sold/i.test(document.body.innerText), 25000);
   if (!ok) { done({ ok: false, msg: 'Couldn\u2019t read Depop\u2019s Sold page. Depop may have changed it.' }); return; }
   await wait(1500);
+  if (job.all) {
+    let last = 0, still = 0;
+    for (let k = 0; k < 80 && still < 3; k++) {
+      window.scrollTo(0, document.body.scrollHeight);
+      await pause(1500, 2600);
+      const more = [...document.querySelectorAll('button')].find((b) => /^(load|show) more$/i.test(b.innerText.trim()) && b.offsetParent);
+      if (more) { more.click(); await pause(1500, 2600); }
+      const n = links().length;
+      still = n === last ? still + 1 : 0; last = n;
+    }
+  }
   const ids = [...new Set(links().map((a) => a.getAttribute('href').match(/sold-items\/(\d+)\//)[1]))];
   const sales = [];
   for (const id of ids) {
@@ -244,7 +256,9 @@ async function readSales() {
       id,
       date: (t.match(/\d{1,2}\/\d{1,2}\/\d{4}/) || [])[0] || '',
       ship: (t.match(/Ship by [^\n]+/) || [])[0] || '',
+      // Total = what Depop pays you for the order: item price minus Depop's fee and the payment fee.
       total: (t.match(/US\$[\d.,]+/) || [])[0] || '',
+      canceled: /\bcancel+ed\b|\brefunded\b/i.test(t),
       count: Number((t.match(/(\d+) items? sold/) || [])[1] || 1),
       photos: [...row.querySelectorAll('img')].map((i) => ((i.src + ' ' + (i.getAttribute('srcset') || '') + ' ' + (i.getAttribute('data-src') || '')).match(/\/(\d+_[0-9a-f]+)\//) || [])[1]).filter(Boolean)
     });

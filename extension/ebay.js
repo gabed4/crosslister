@@ -456,6 +456,36 @@ async function ebayEnd(offerId) {
 }
 
 // Orders created since the last check. Returns [{sku, orderId, date}].
+// What you received for each Crosslister order line: sale price (after discounts) minus eBay's fees.
+// Shipping the buyer paid and sales tax are left out on both sides. Promoted Listings fees are charged
+// separately by eBay and are not in the order, so they aren't subtracted.
+const money2 = (x) => Math.round(Number((x && x.value) || 0) * 100) / 100;
+async function ebayOrderAmounts(days) {
+  const rows = [];
+  const get = async (from) => {
+    rows.length = 0;
+    for (let offset = 0; offset < 2000; offset += 200) {
+      const j = await ebayCall('GET', '/sell/fulfillment/v1/order?limit=200&offset=' + offset + '&filter=' + encodeURIComponent('creationdate:[' + new Date(from).toISOString() + '..]'));
+      for (const o of j.orders || []) {
+        const lines = (o.lineItems || []).filter((li) => li.sku && li.sku.startsWith('XL-'));
+        if (!lines.length) continue;
+        const allCost = (o.lineItems || []).reduce((t, li) => t + money2(li.lineItemCost) - (li.appliedPromotions || []).reduce((s, p) => s + money2(p.discountAmount), 0), 0) || 1;
+        const fee = money2(o.totalMarketplaceFee);
+        const canceled = /CANCELED|CANCELLED/i.test((o.cancelStatus && o.cancelStatus.cancelState) || '') || /FULLY_REFUNDED/i.test(o.orderPaymentStatus || '');
+        for (const li of lines) {
+          const price = Math.round((money2(li.lineItemCost) - (li.appliedPromotions || []).reduce((s, p) => s + money2(p.discountAmount), 0)) * 100) / 100;
+          const share = Math.round(fee * (price / allCost) * 100) / 100;
+          rows.push({ sku: li.sku, orderId: o.orderId, date: o.creationDate, price, fee: share, received: canceled ? 0 : Math.round((price - share) * 100) / 100, canceled, hasFee: !!o.totalMarketplaceFee });
+        }
+      }
+      if (!j.next || !(j.orders || []).length) break;
+    }
+  };
+  try { await get(Date.now() - days * 864e5); }
+  catch (e) { if (days > 90) await get(Date.now() - 90 * 864e5); else throw e; }
+  return rows;
+}
+
 async function ebayNewSales() {
   const c = await ebayCfg();
   if (!c.refreshToken) throw new Error('eBay is not connected in the extension. Open the extension\u2019s eBay settings and press Save and connect eBay.');

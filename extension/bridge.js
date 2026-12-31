@@ -46,6 +46,6 @@
       chrome.runtime.sendMessage({ type: 'post', site: m.site, item: m.item, photos, oldSlug: m.oldSlug || '', mode: m.mode === 'post' ? 'post' : 'draft' });
       return;
     }
-    if (m.type === 'import' || m.type === 'open' || m.type === 'fetchPhotos' || m.type === 'ebayEnd' || m.type === 'deleteOld' || m.type === 'checkSales' || m.type === 'salesSettings' || m.type === 'readOrders' || m.type === 'delist' || m.type === 'checkUpdate' || m.type === 'applyUpdate') chrome.runtime.sendMessage(m);
+    if (m.type === 'import' || m.type === 'open' || m.type === 'fetchPhotos' || m.type === 'ebayEnd' || m.type === 'deleteOld' || m.type === 'checkSales' || m.type === 'salesSettings' || m.type === 'readOrders' || m.type === 'delist' || m.type === 'checkUpdate' || m.type === 'applyUpdate' || m.type === 'ebayAmounts') chrome.runtime.sendMessage(m);
   });
 })();

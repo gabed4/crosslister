@@ -4,7 +4,7 @@
 // manifest) only changes with a manual update: download the new folder, copy it over, press reload.
 const REPO_RAW = 'https://raw.githubusercontent.com/gabed4/crosslister/main/';
 const REPO_PAGE = 'https://github.com/gabed4/crosslister';
-const SHELL = 2; // Raise in files.json "shell" when a manual update is required.
+const SHELL = 3; // Raise in files.json "shell" when a manual update is required.
 const SITE_SCRIPTS = [
   { id: 'depop', file: 'depop.js', matches: ['https://www.depop.com/*'] },
   { id: 'vinted', file: 'vinted.js', matches: ['https://www.vinted.com/*'] },
