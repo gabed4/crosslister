@@ -1,11 +1,11 @@
 {
-  "version": "0.8.0",
-  "notes": "First version with the Update button.",
+  "version": "0.8.1",
+  "notes": "Test update.",
   "shell": 1,
   "minShell": 1,
   "files": {
     "depop.js": {
-      "sha256": "5b680ad5951a43761878c4e65bfef5879c7373e423dc84c30422e6c1fbd69f6f"
+      "sha256": "6ce4a70e9a713c8bf93b0ac12154959366a475d14215464683e68885e1d581ed"
     },
     "vinted.js": {
       "sha256": "01cbcffb389873fe1af92c396bfc3f14a9fe0bd7721640a7182252f70a6ef042"

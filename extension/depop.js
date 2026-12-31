@@ -1,3 +1,4 @@
+window.__xlTestMarker = "0.8.1";
 // Crosslister on depop.com: fills the Sell form, or reads your shop for the dashboard.
 (async () => {
   const job = await chrome.runtime.sendMessage({ type: 'getJob' }).catch(() => null);
