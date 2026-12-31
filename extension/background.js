@@ -209,7 +209,7 @@ function onMsg(m, sender, reply) {
       send({ type: 'photos', id: m.id, photos, failed });
       return;
     }
-    if (m.type === 'open' && /^https:\/\/www\.depop\.com\//.test(m.url || '')) {
+    if (m.type === 'open' && /^https:\/\/(www\.depop\.com\/|github\.com\/gabed4\/crosslister(\/|$))/.test(m.url || '')) {
       chrome.tabs.create({ url: m.url, active: true });
       return;
     }
