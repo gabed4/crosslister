@@ -31,8 +31,22 @@ async function ebaySave(patch) {
 }
 
 // ---------- sign-in ----------
+// Without your own keys, sign-ins are finished by the Crosslister eBay sign-in server (address in files.json on GitHub),
+// which holds the Cert ID. It passes the sign-in code or refresh token on to eBay and keeps nothing.
+async function ebayServer() {
+  let { ebayServer: s } = await chrome.storage.local.get('ebayServer');
+  if (!s && typeof checkForUpdate === 'function') { await checkForUpdate().catch(() => {}); ({ ebayServer: s } = await chrome.storage.local.get('ebayServer')); }
+  if (!s) throw new Error('The Crosslister eBay sign-in server is not available yet. Try again later, or enter your own eBay developer keys.');
+  return s;
+}
 async function ebayToken(form) {
   const c = await ebayCfg();
+  if (!c.certId) {
+    const r = await fetch((await ebayServer()) + '/token', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(form) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error('eBay sign-in failed: ' + (j.error_description || j.error || r.status));
+    return j;
+  }
   const r = await fetch(EBAY_API + '/identity/v1/oauth2/token', {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded', Authorization: 'Basic ' + btoa(c.appId + ':' + c.certId) },
@@ -44,8 +58,15 @@ async function ebayToken(form) {
 }
 
 async function ebayConnect() {
-  const c = await ebayCfg();
-  if (!c.appId || !c.certId || !c.ruName) throw new Error('Enter your App ID, Cert ID and RuName first.');
+  let c = await ebayCfg();
+  if (c.certId) {
+    if (!c.appId || !c.ruName) throw new Error('With your own keys, enter the App ID and RuName too.');
+  } else {
+    const r = await fetch((await ebayServer()) + '/config').catch(() => null);
+    const j = r && r.ok ? await r.json().catch(() => null) : null;
+    if (!j || !j.appId || !j.ruName) throw new Error('The Crosslister eBay sign-in server did not answer. Try again later.');
+    c = { ...c, appId: j.appId, ruName: j.ruName };
+  }
   const state = crypto.getRandomValues(new Uint32Array(2)).join('');
   const url = 'https://auth.ebay.com/oauth2/authorize?' + new URLSearchParams({
     client_id: c.appId, response_type: 'code', redirect_uri: c.ruName, scope: EBAY_SCOPES, state

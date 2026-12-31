@@ -4,7 +4,7 @@
 // manifest) only changes with a manual update: download the new folder, copy it over, press reload.
 const REPO_RAW = 'https://raw.githubusercontent.com/gabed4/crosslister/main/';
 const REPO_PAGE = 'https://github.com/gabed4/crosslister';
-const SHELL = 1; // Raise in files.json "shell" when a manual update is required.
+const SHELL = 2; // Raise in files.json "shell" when a manual update is required.
 const SITE_SCRIPTS = [
   { id: 'depop', file: 'depop.js', matches: ['https://www.depop.com/*'] },
   { id: 'vinted', file: 'vinted.js', matches: ['https://www.vinted.com/*'] },
@@ -75,6 +75,7 @@ async function checkForUpdate() {
     const r = await fetch(REPO_RAW + 'files.json?t=' + Date.now(), { cache: 'no-store' });
     if (!r.ok) throw new Error('GitHub answered ' + r.status);
     const f = await r.json();
+    if (/^https:\/\/[a-z0-9.-]+\.workers\.dev$/.test(String(f.ebayServer || ''))) await chrome.storage.local.set({ ebayServer: f.ebayServer });
     const running = await codeVersion();
     info = {
       at: Date.now(), ok: true, running, latest: String(f.version || ''), notes: String(f.notes || '').slice(0, 300),

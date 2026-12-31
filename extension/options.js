@@ -7,6 +7,7 @@ async function load() {
   $('redir').textContent = chrome.identity.getRedirectURL();
   const { ebay = {} } = await chrome.storage.local.get('ebay');
   for (const k of F) if (ebay[k]) $(k).value = ebay[k];
+  if (ebay.certId) document.querySelector('details').open = true;
   if (ebay.refreshToken && ebay.fulfillmentPolicyId && ebay.locationKey) show('Connected to eBay. Policies and ship-from location set.', 'ok');
   else if (ebay.refreshToken) show('Signed in to eBay, but the policies or ZIP code still need checking. Press "Check policies again".', 'bad');
 }
@@ -19,7 +20,7 @@ async function save() {
   next.state = next.state.toUpperCase();
   if (next.state && !/^[A-Z]{2}$/.test(next.state)) { show('The state should be 2 letters, like CA.', 'bad'); return false; }
   // Changing keys means the old sign-in no longer applies.
-  if (ebay.appId && ebay.appId !== next.appId) { delete next.refreshToken; delete next.accessToken; delete next.appToken; }
+  if ((ebay.appId || '') !== (next.appId || '') || !!ebay.certId !== !!next.certId) { delete next.refreshToken; delete next.accessToken; delete next.appToken; }
   await chrome.storage.local.set({ ebay: next });
   show('Saved.', '');
   return true;

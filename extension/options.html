@@ -19,15 +19,19 @@ button.go{background:#2f5d9e;border-color:#2f5d9e;color:#fff}
 @media(max-width:520px){.grid{grid-template-columns:1fr}}
 </style></head><body><main>
 <h1>Crosslister settings</h1>
-<p class="small">Everything here stays in Chrome on this computer. It is never sent to Claude or Depop; the keys are only sent to eBay when the extension talks to eBay.</p>
+<p class="small">Everything here stays in Chrome on this computer. It is never sent to Claude, Depop or Vinted.</p>
 
 <h2>eBay</h2>
 <div class="panel">
   <p id="status" class="note">Not connected.</p>
+  <p class="small">You don't need eBay developer keys: leave the keys section closed and press <b>Save and connect eBay</b>. The sign-in is then finished by the Crosslister eBay sign-in server, which passes it on to eBay and stores nothing.</p>
+  <details><summary class="small" style="cursor:pointer"><b>Use your own eBay developer keys (optional)</b></summary><div style="display:grid;gap:12px;margin-top:12px">
   <label>App ID (Client ID)<input id="appId" autocomplete="off"></label>
   <label>Cert ID (Client Secret)<input id="certId" type="password" autocomplete="off"></label>
   <label>RuName<input id="ruName" autocomplete="off"></label>
   <p class="small">On developer.ebay.com, set your RuName's <b>Auth accepted URL</b> to: <code id="redir"></code></p>
+  <p class="small">Leave all three empty to use the Crosslister sign-in server instead.</p>
+  </div></details>
   <div class="grid">
     <label>Ship-from city<input id="city" autocomplete="off"></label>
     <label>State (2 letters, e.g. CA)<input id="state" autocomplete="off" maxlength="2"></label>
@@ -39,7 +43,7 @@ button.go{background:#2f5d9e;border-color:#2f5d9e;color:#fff}
     <label>Return policy name<input id="retPolicy" value="return"></label>
   </div>
   <div class="row"><button id="save">Save</button><button id="connect" class="go">Save and connect eBay</button><button id="recheck">Check policies again</button></div>
-  <p class="small">Connecting opens eBay's own sign-in page. You approve Crosslister there; the extension never sees your eBay password.</p>
+  <p class="small">Connecting opens eBay's own sign-in page. You approve Crosslister there; the extension never sees your eBay password. Your shipping, payment and return policy names must match the business policies in your eBay account.</p>
 </div>
 <script src="options.js"></script>
 </main></body></html>

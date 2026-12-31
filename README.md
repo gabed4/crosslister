@@ -28,14 +28,16 @@ A Chrome extension that works with the Crosslister dashboard to list clothes on 
 - Pressing Update runs code from this repo on your Depop and Vinted pages. Only install Crosslister if you trust whoever controls this GitHub account.
 
 ## eBay (optional)
-eBay needs your own free developer keys:
-1. Create an account at developer.ebay.com and make a **Production** keyset.
-2. Under **User Tokens**, add a redirect (RuName). Set its accepted URL to the address shown in the extension's eBay settings page.
-3. Open the extension's **eBay settings** (from its popup), enter your App ID, Cert ID and RuName, your ship-from address and your business policy names, then press **Save and connect eBay**.
+1. In your eBay account, turn on **business policies** and make a shipping, payment and return policy.
+2. Open the extension's **eBay settings** (from its popup). Enter your ship-from address and the names of your three policies.
+3. Press **Save and connect eBay**, sign in on eBay's own page and approve Crosslister.
 
-Your keys stay in Chrome on your computer. Never paste your Cert ID anywhere else.
+The sign-in is finished by the Crosslister eBay sign-in server (`server/worker.js`, run by gabed4 on Cloudflare). It passes your one-time sign-in code and sign-in token on to eBay and stores nothing. It never sees your eBay password.
+
+**Own keys instead (advanced):** under "Use your own eBay developer keys", enter a Production App ID, Cert ID and RuName from developer.ebay.com. Set the RuName's accepted URL to the address shown on that page. Your keys stay in Chrome on your computer.
 
 ## For the maintainer
+- eBay sign-in server: `server/worker.js` on Cloudflare Workers. Its address is `ebayServer` in `files.json`. Variables: `EBAY_APP_ID`, `EBAY_RUNAME`, `EXTENSION_ID` (text) and `EBAY_CERT_ID` (secret).
 - One-click files: `extension/depop.js`, `extension/vinted.js`.
 - After changing them: raise the version and run `node tools/make-files-json.js <version> "<what changed>"`, then push. Raise `files.json` `version` above the manifest version.
 - After changing anything else (`manifest.json`, `background.js`, `updater.js`, `ebay.js`, `bridge.js`, popup, settings): raise `manifest.json` version, raise `SHELL` in `extension/updater.js`, and run `node tools/make-files-json.js <version> "<what changed>" <shell> <minShell>` with the new shell number. Set `minShell` to the new shell too if the new `depop.js`/`vinted.js` need the new extension.
