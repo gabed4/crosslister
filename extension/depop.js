@@ -35,6 +35,22 @@ function banner(text, tone) {
 }
 
 // ---------- fill the Sell form ----------
+// Photos larger than 1600 px on the long side are shrunk to 1600 px (JPEG) before uploading, so uploads finish faster.
+async function shrinkPhoto(d) {
+  try {
+    const blob = dataUrlToFile(d, 'photo'); // decoded here; Depop's page blocks fetch() of data: links
+    const bmp = await createImageBitmap(blob);
+    const k = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+    if (k === 1 && blob.size < 1.5e6) return d;
+    const c = document.createElement('canvas');
+    c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+    c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+    return c.toDataURL('image/jpeg', 0.9);
+  } catch { return d; }
+}
+// Fast mode (chosen in the dashboard) makes the pauses between steps shorter.
+let SPEED = 1;
+
 function dataUrlToFile(d, name) {
   const [head, b64] = d.split(',');
   const type = (head.match(/data:([^;]+)/) || [])[1] || 'image/jpeg';
@@ -117,9 +133,10 @@ async function setMulti(id, values, max, opts) {
 
 // After photos upload, Depop fills in its own guesses (brand, colors, sometimes more). Wait until it stops changing.
 async function waitAutofill() {
-  const snap = () => ['group-input', 'brand-input', 'condition-input'].map((id) => (document.getElementById(id) || {}).value || '').join('|') + '|' + chipsOf('colour-input').length + '|' + ((document.getElementById('description') || {}).value || '').length;
+  // Also counts the photo previews, so it waits for uploads to finish.
+  const snap = () => ['group-input', 'brand-input', 'condition-input'].map((id) => (document.getElementById(id) || {}).value || '').join('|') + '|' + chipsOf('colour-input').length + '|' + ((document.getElementById('description') || {}).value || '').length + '|' + document.querySelectorAll('form img').length;
   let last = snap(), same = 0;
-  for (let k = 0; k < 20 && same < 4; k++) { await wait(1000); const n = snap(); same = n === last ? same + 1 : 0; last = n; }
+  for (let k = 0; k < 25 && same < 2; k++) { await wait(1000); const n = snap(); same = n === last ? same + 1 : 0; last = n; }
 }
 
 async function pickCategory(dept, group, cat) {
@@ -154,6 +171,7 @@ async function pickCategory(dept, group, cat) {
 }
 
 async function fill(job) {
+  SPEED = job.item && job.item.fast ? 0.35 : 1;
   const f = job.item, missing = [];
   banner('Crosslister is filling in this listing...');
   const desc = await waitFor(() => document.getElementById('description'), 20000);
@@ -163,15 +181,25 @@ async function fill(job) {
   // Photos (Depop takes up to 8), added one at a time like a person would
   const input = document.getElementById('upload-input__input');
   if (input && job.photos.length) {
-    const photos = job.photos.slice(0, 8);
-    for (let i = 0; i < photos.length; i++) {
-      banner('Crosslister is adding photo ' + (i + 1) + ' of ' + photos.length + '...');
-      const inp = document.getElementById('upload-input__input') || input;
+    const photos = await Promise.all(job.photos.slice(0, 8).map(shrinkPhoto));
+    if (input.multiple) {
+      // All photos chosen at once, like selecting several files in the file picker.
+      banner('Crosslister is adding ' + photos.length + ' photos...');
       const dt = new DataTransfer();
-      dt.items.add(dataUrlToFile(photos[i], 'photo-' + (i + 1)));
-      inp.files = dt.files;
-      inp.dispatchEvent(new Event('change', { bubbles: true }));
-      await pause(2500, 4500);
+      photos.forEach((ph, i) => dt.items.add(dataUrlToFile(ph, 'photo-' + (i + 1))));
+      input.files = dt.files;
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+      await pause(2000, 3500);
+    } else {
+      for (let i = 0; i < photos.length; i++) {
+        banner('Crosslister is adding photo ' + (i + 1) + ' of ' + photos.length + '...');
+        const inp = document.getElementById('upload-input__input') || input;
+        const dt = new DataTransfer();
+        dt.items.add(dataUrlToFile(photos[i], 'photo-' + (i + 1)));
+        inp.files = dt.files;
+        inp.dispatchEvent(new Event('change', { bubbles: true }));
+        await pause(1200, 2200);
+      }
     }
   } else if (!job.photos.length) missing.push('photos');
 
@@ -425,7 +453,7 @@ async function deleteOld(job) {
 }
 
 // Human-paced helpers
-function pause(min = 900, max = 2400) { return wait(min + Math.random() * (max - min)); }
+function pause(min = 900, max = 2400) { return wait((min + Math.random() * (max - min)) * SPEED); }
 async function typeInto(el, text) {
   // Type in short bursts rather than all at once.
   let cur = '';
@@ -459,15 +487,21 @@ async function importShop(job) {
   // Scroll only until every active listing has loaded; stop before the Sold section.
   const findSold = () => [...document.querySelectorAll('h2,h3,p')].find((e) => e.innerText.trim() === 'Sold items');
   const activeCount = () => { const s = findSold(); return new Set([...document.querySelectorAll('a[href*="/products/"]')].filter((a) => !a.href.includes('/create/') && (!s || (s.compareDocumentPosition(a) & Node.DOCUMENT_POSITION_PRECEDING))).map((a) => a.href)).size; };
-  for (let i = 0; i < 80; i++) {
-    // Depop only shows the "Sold items" heading after the last active listing has loaded.
-    if (findSold()) break;
-    window.scrollTo(0, document.body.scrollHeight);
-    await pause(2000, 3500);
-    let n = document.querySelectorAll('a[href*="/products/"]').length;
-    if (n === prev) { await wait(2500); n = document.querySelectorAll('a[href*="/products/"]').length; if (n === prev) break; }
+  // Scroll until the number of active listings (those above "Sold items") stops growing twice in a row.
+  // The "Sold items" heading can appear before all active listings have loaded, so it isn't treated as the end.
+  const expect = Number(job.expect) || 0;
+  let still = 0;
+  for (let i = 0; i < 120 && still < 2; i++) {
+    const s = findSold();
+    // Scroll a little up, then down to just above "Sold items" (or the bottom), so Depop's loader sees real scrolling.
+    window.scrollBy(0, -400); await wait(300);
+    if (s) s.scrollIntoView({ block: 'end' }); else window.scrollTo(0, document.body.scrollHeight);
+    await pause(1800, 3000);
+    const n = activeCount();
+    // Far fewer than last time: keep scrolling a while longer before deciding.
+    still = n === prev ? (expect && n < expect * 0.8 && i < 40 ? still + 0.5 : still + 1) : 0;
     prev = n;
-    progress('Scrolling your shop: ' + activeCount() + ' active listings loaded', 2);
+    progress('Scrolling your shop: ' + n + ' active listings loaded', 2);
   }
   const soldHead = findSold();
   const slugOf = (a) => (a.href.match(/\/products\/([^/?#]+)/) || [])[1];
@@ -479,9 +513,12 @@ async function importShop(job) {
   const active = [...new Set(activeLinks.map(slugOf))], sold = [...new Set(soldLinks.map(slugOf))];
 
   const items = [], errors = [];
+  // Listings the dashboard already has, with the same price on the shop page, aren't opened again (unless Full refresh).
+  const known = new Map((job.known || []).map((k) => [k.s, k.p || '']));
+  const toRead = job.full ? active : active.filter((s) => !known.has(s) || (known.get(s) && price[s] && known.get(s) !== price[s]));
   // One listing at a time, with a pause, like someone clicking through their shop.
-  for (let i = 0; i < active.length; i++) {
-    await Promise.all(active.slice(i, i + 1).map(async (slug) => {
+  for (let i = 0; i < toRead.length; i++) {
+    await Promise.all(toRead.slice(i, i + 1).map(async (slug) => {
       try {
         const h = await fetch('/products/' + slug + '/').then((r) => r.text());
         const o = parseProduct(h);
@@ -503,8 +540,8 @@ async function importShop(job) {
         });
       } catch (e) { errors.push(slug); }
     }));
-    progress('Reading listing ' + (i + 1) + ' of ' + active.length + ' (about ' + Math.ceil((active.length - i - 1) * 3.5 / 60) + ' min left)', 3, i + 1, active.length);
-    await pause(2000, 5000);
+    progress('Reading listing ' + (i + 1) + ' of ' + toRead.length + ' (about ' + Math.ceil((toRead.length - i - 1) * 3.5 / 60) + ' min left)', 3, i + 1, toRead.length);
+    if (i < toRead.length - 1) await pause(2000, 5000);
   }
-  chrome.runtime.sendMessage({ type: 'importResult', items, active, sold, errors });
+  chrome.runtime.sendMessage({ type: 'importResult', items, active, sold, errors, grid: price, skipped: active.length - toRead.length });
 }

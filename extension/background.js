@@ -41,7 +41,21 @@ async function loadJobs() {
   } catch {}
 }
 
+// Photos downloaded ahead of time for the next item in a queue (kept for 10 minutes, at most 24).
+const photoCache = new Map();
+async function prefetchPhotos(urls) {
+  for (const u of urls.slice(0, 8)) {
+    if (photoCache.has(u) || !/^https:\/\/media-photos\.depop\.com\//.test(u)) continue;
+    try { photoCache.set(u, { at: Date.now(), d: await fetchDataUrl(u) }); } catch {}
+    while (photoCache.size > 24) photoCache.delete(photoCache.keys().next().value);
+  }
+}
 async function urlToDataUrl(url) {
+  const c = photoCache.get(url);
+  if (c && Date.now() - c.at < 600000) { photoCache.delete(url); return c.d; }
+  return fetchDataUrl(url);
+}
+async function fetchDataUrl(url) {
   const r = await fetch(url);
   if (!r.ok) throw new Error('photo ' + r.status);
   const buf = new Uint8Array(await r.arrayBuffer());
@@ -100,7 +114,7 @@ async function closeFinished() {
   for (const t of finished) await chrome.tabs.remove(t).catch(() => {});
 }
 // Closes a tab a few seconds after its job ends.
-const closeSoon = (tabId) => setTimeout(() => chrome.tabs.remove(tabId).catch(() => {}), 3000);
+const closeSoon = (tabId) => setTimeout(() => chrome.tabs.remove(tabId).catch(() => {}), 1000);
 
 function onMsg(m, sender, reply) {
   (async () => {
@@ -172,6 +186,7 @@ function onMsg(m, sender, reply) {
       await saveJobs();
       return;
     }
+    if (m.type === 'prefetch') { if (Array.isArray(m.urls)) prefetchPhotos(m.urls.map(String)); return; }
     if (m.type === 'checkSales' && m.site === 'ebay') { checkEbaySales(true); return; }
     if (m.type === 'ebayAmounts') {
       try { send({ type: 'ebayAmounts', ok: true, rows: await ebayOrderAmounts(Number(m.days) || 14), all: !!m.all }); }
@@ -192,7 +207,7 @@ function onMsg(m, sender, reply) {
       const user = String(m.username || '').trim().replace(/^@/, '');
       if (!/^[A-Za-z0-9._-]+$/.test(user)) { send({ type: 'progress', text: 'Add your Depop username in Settings first.', done: true }); return; }
       const tab = await chrome.tabs.create({ url: 'https://www.depop.com/' + user + '/', active: true });
-      jobs.set(tab.id, { kind: 'import', user });
+      jobs.set(tab.id, { kind: 'import', user, full: !!m.full, expect: Number(m.expect) || 0, known: Array.isArray(m.known) ? m.known.slice(0, 5000).map((k) => ({ s: String(k.s || ''), p: String(k.p || '') })) : [] });
       await saveJobs();
       send({ type: 'progress', text: 'Opening your Depop shop. Leave that tab in front until scrolling finishes.', step: 1 });
       return;

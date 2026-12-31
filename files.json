@@ -1,14 +1,14 @@
 {
-  "version": "0.10.1",
-  "notes": "Depop: replaces Depop's own brand, color and category guesses, fills the size, uses American Vintage when there's no brand, and moves on after posting.",
-  "shell": 3,
-  "minShell": 3,
+  "version": "0.11.0",
+  "notes": "Faster: photos upload together, shorter waits, imports only open new or changed listings, optional Fast mode.",
+  "shell": 4,
+  "minShell": 4,
   "files": {
     "depop.js": {
-      "sha256": "ca1f52b8f17a785bad9865aeb1ae3875ec63ece44ce86625fddc9c3b40972781"
+      "sha256": "abf2771d65273deea906a1771a458828130851272d02819bab1162dadb20b96c"
     },
     "vinted.js": {
-      "sha256": "01cbcffb389873fe1af92c396bfc3f14a9fe0bd7721640a7182252f70a6ef042"
+      "sha256": "0fabc6204a801c8634d8d128eebe61047477559810fa60239fce43f6e791fbc7"
     }
   },
   "ebayServer": "https://crosslister-ebay.gabedelapaz2.workers.dev"

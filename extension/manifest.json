@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Crosslister",
-  "version": "0.10.0",
+  "version": "0.11.0",
   "description": "Connects your Crosslister dashboard to Depop, Vinted and eBay: imports your Depop shop, fills in the Sell forms, lists on eBay through eBay’s official API, and updates its Depop and Vinted code from GitHub when you press Update.",
   "permissions": [
     "tabs",

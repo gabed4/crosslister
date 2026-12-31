@@ -11,7 +11,7 @@
 })();
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-const pause = (min = 900, max = 2400) => wait(min + Math.random() * (max - min));
+const pause = (min = 900, max = 2400) => wait((min + Math.random() * (max - min)) * SPEED);
 async function waitFor(fn, ms = 15000) {
   const t = Date.now();
   while (Date.now() - t < ms) { const v = fn(); if (v) return v; await wait(200); }
@@ -50,6 +50,22 @@ async function openMenu(tid) {
   return b;
 }
 async function closeMenu(b) { if (b && menuOpen()) { press(b); await wait(500); } }
+
+// Photos larger than 1600 px on the long side are shrunk to 1600 px (JPEG) before uploading, so uploads finish faster.
+async function shrinkPhoto(d) {
+  try {
+    const blob = dataUrlToFile(d, 'photo'); // decoded here; Depop's page blocks fetch() of data: links
+    const bmp = await createImageBitmap(blob);
+    const k = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+    if (k === 1 && blob.size < 1.5e6) return d;
+    const c = document.createElement('canvas');
+    c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+    c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+    return c.toDataURL('image/jpeg', 0.9);
+  } catch { return d; }
+}
+// Fast mode (chosen in the dashboard) makes the pauses between steps shorter.
+let SPEED = 1;
 
 function dataUrlToFile(d, name) {
   const [head, b64] = d.split(',');
@@ -199,6 +215,7 @@ function packageFor(f) {
 
 // ---------- fill ----------
 async function fill(job) {
+  SPEED = job.item && job.item.fast ? 0.35 : 1;
   const f = job.item, missing = [];
   banner('Crosslister is filling in this Vinted listing...');
   const title = await waitFor(() => $t('title--input'), 20000);
@@ -206,16 +223,27 @@ async function fill(job) {
   await pause(1500, 3000);
 
   // Photos, one at a time
-  const photos = (job.photos || []).slice(0, 8);
+  const photos = await Promise.all((job.photos || []).slice(0, 8).map(shrinkPhoto));
   if (photos.length && $t('add-photos-input')) {
-    for (let i = 0; i < photos.length; i++) {
-      banner('Crosslister is adding photo ' + (i + 1) + ' of ' + photos.length + '...');
+    if ($t('add-photos-input').multiple) {
+      // All photos chosen at once, like selecting several files in the file picker.
+      banner('Crosslister is adding ' + photos.length + ' photos...');
       const inp = $t('add-photos-input');
       const dt = new DataTransfer();
-      dt.items.add(dataUrlToFile(photos[i], 'photo-' + (i + 1)));
+      photos.forEach((ph, i) => dt.items.add(dataUrlToFile(ph, 'photo-' + (i + 1))));
       inp.files = dt.files;
       inp.dispatchEvent(new Event('change', { bubbles: true }));
-      await pause(2500, 4500);
+      await pause(3000, 5000);
+    } else {
+      for (let i = 0; i < photos.length; i++) {
+        banner('Crosslister is adding photo ' + (i + 1) + ' of ' + photos.length + '...');
+        const inp = $t('add-photos-input');
+        const dt = new DataTransfer();
+        dt.items.add(dataUrlToFile(photos[i], 'photo-' + (i + 1)));
+        inp.files = dt.files;
+        inp.dispatchEvent(new Event('change', { bubbles: true }));
+        await pause(1200, 2200);
+      }
     }
   } else missing.push('photos');
 
