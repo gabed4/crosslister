@@ -19,7 +19,7 @@ A Chrome extension that works with the Crosslister dashboard to list clothes on 
 2. In Chrome, open `chrome://extensions` and turn on **Developer mode** (top right).
 3. Press **Load unpacked** and choose the **extension** folder from the zip.
 4. Press **Details** on Crosslister and turn on **Allow User Scripts**. This lets the Update button work. (On older Chrome versions, Developer mode alone does this.)
-5. Open the Crosslister dashboard link you were given, signed in to claude.ai. You need **Contributor** access or higher. Your inventory there is private to you; nobody else using the dashboard can see it.
+5. Ask gabed4 to invite your claude.ai email to the Crosslister dashboard as an **Editor**. A free Claude account works. Accept the email invite, then open the dashboard signed in to claude.ai. Your inventory there is private to you; other people using the dashboard can't see it. AI listing writing counts toward your own Claude usage limits.
 6. Sign in to Depop and Vinted in the same Chrome.
 
 ## Updates
