@@ -1,11 +1,11 @@
 {
-  "version": "0.10.0",
-  "notes": "Sales show what you actually received: Depop's order total and eBay's price minus fees.",
+  "version": "0.10.1",
+  "notes": "Depop: replaces Depop's own brand, color and category guesses, fills the size, uses American Vintage when there's no brand, and moves on after posting.",
   "shell": 3,
   "minShell": 3,
   "files": {
     "depop.js": {
-      "sha256": "f7d44d6a6a5deeb6115e4cfdcbdaaff6e676ac92d356145b069dcd03a258d192"
+      "sha256": "ca1f52b8f17a785bad9865aeb1ae3875ec63ece44ce86625fddc9c3b40972781"
     },
     "vinted.js": {
       "sha256": "01cbcffb389873fe1af92c396bfc3f14a9fe0bd7721640a7182252f70a6ef042"

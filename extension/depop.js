@@ -2,7 +2,12 @@
 (async () => {
   const job = await chrome.runtime.sendMessage({ type: 'getJob' }).catch(() => null);
   if (!job) return;
-  if (job.kind === 'fill' && location.pathname.startsWith('/products/create')) fill(job);
+  if (job.kind === 'fill' && location.pathname.startsWith('/products/create')) fill(job).catch((e) => { const msg = (e && e.message) || String(e); banner('Crosslister hit a problem filling this listing: ' + msg, 'warn'); chrome.runtime.sendMessage({ type: 'filled', missing: ['Crosslister error: ' + msg] }); });
+  // Depop moved on to another page after Post or Save (for example your shop): the listing went through.
+  if (job.kind === 'fill' && !location.pathname.startsWith('/products/create') && job.pressed) {
+    const m = location.pathname.match(/^\/products\/([a-z0-9-]+)\/?$/i);
+    setTimeout(() => chrome.runtime.sendMessage({ type: 'depopDone', which: job.pressed, slug: m && m[1] !== 'create' ? m[1] : '' }), 1500);
+  }
   if (job.kind === 'import') importShop(job);
   if (job.kind === 'delete') deleteOld(job);
   if (job.kind === 'sales') readSales(job);
@@ -53,21 +58,80 @@ function clickOpt(o) {
 }
 const optsFor = (id) => [...document.querySelectorAll('[id^="' + id.replace(/-input$/, '') + '-item-"]')];
 
+// Close an open menu and leave no half-typed search text behind.
+function closeMenu(inp) {
+  if (inp) {
+    if (inp.value && !singleSet(inp)) setVal(inp, '');
+    inp.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', keyCode: 27, bubbles: true }));
+    inp.blur();
+  }
+  document.body.click();
+}
+const fieldOf = (inp) => { let p = inp; for (let k = 0; k < 4 && p.parentElement; k++) p = p.parentElement; return p; };
+// A single-choice menu (brand, condition, size) shows the chosen value in its box and has a "clear" button.
+const singleSet = (inp) => !!fieldOf(inp).querySelector('button[aria-label="clear the selected value"]');
+// Chosen values of a multi-choice menu (color, source, style): each has a "Remove <value>" button.
+const chipsOf = (id) => { const inp = document.getElementById(id); return inp ? [...fieldOf(inp).querySelectorAll('button[aria-label^="Remove "]')] : []; };
+const chipName = (b) => b.getAttribute('aria-label').replace(/^Remove /, '');
+
 async function pick(id, value, { type = true } = {}) {
   if (!value) return false;
   const inp = await openMenu(id, null);
   if (!inp) return false;
   if (type) { await wait(300 + Math.random() * 400); await typeInto(inp, value); }
   const want = norm(value);
-  const o = await waitFor(() => optsFor(id).find((x) => norm(x.innerText) === want), 4000);
-  if (!o) { setVal(inp, ''); document.body.click(); return false; }
+  // Options Depop greys out (already chosen, or the limit reached) can't be picked.
+  const o = await waitFor(() => optsFor(id).find((x) => norm(x.innerText.split('\n')[0]) === want && x.getAttribute('aria-disabled') !== 'true'), 4000);
+  if (!o) { closeMenu(inp); return false; }
   clickOpt(o);
   await wait(400);
+  closeMenu(inp);
   return true;
+}
+
+// Single-choice field: keep it if Depop already shows the right value, otherwise clear Depop's guess and pick ours.
+async function setSingle(id, value, opts) {
+  const inp = document.getElementById(id);
+  if (!inp || !value) return false;
+  if (singleSet(inp) && norm(inp.value) === norm(value)) return true;
+  const clear = fieldOf(inp).querySelector('button[aria-label="clear the selected value"]');
+  if (clear) { clear.click(); await wait(500); }
+  return pick(id, value, opts);
+}
+
+// Multi-choice field: remove values Depop guessed that aren't ours, then add ours that are missing.
+async function setMulti(id, values, max, opts) {
+  const want = values.filter(Boolean).slice(0, max);
+  const bad = [];
+  if (!want.length) return bad;
+  for (const b of chipsOf(id)) {
+    if (!want.some((w) => norm(w) === norm(chipName(b)))) { b.click(); await wait(400); }
+  }
+  for (const v of want) {
+    if (chipsOf(id).some((b) => norm(chipName(b)) === norm(v))) continue;
+    await pause(600, 1400);
+    if (!(await pick(id, v, opts))) bad.push(v);
+  }
+  return bad;
+}
+
+// After photos upload, Depop fills in its own guesses (brand, colors, sometimes more). Wait until it stops changing.
+async function waitAutofill() {
+  const snap = () => ['group-input', 'brand-input', 'condition-input'].map((id) => (document.getElementById(id) || {}).value || '').join('|') + '|' + chipsOf('colour-input').length + '|' + ((document.getElementById('description') || {}).value || '').length;
+  let last = snap(), same = 0;
+  for (let k = 0; k < 20 && same < 4; k++) { await wait(1000); const n = snap(); same = n === last ? same + 1 : 0; last = n; }
 }
 
 async function pickCategory(dept, group, cat) {
   if (!cat) return false;
+  // Depop may have guessed a category from the photos: clear it first unless it's already ours.
+  const cur = document.getElementById('group-input');
+  if (cur && singleSet(cur)) {
+    // Depop shows it as "Men > Jeans".
+    if (norm(cur.value) === norm((dept ? dept + ' > ' : '') + cat) || (!dept && norm(cur.value).endsWith(norm(cat)))) return true;
+    const clear = fieldOf(cur).querySelector('button[aria-label="clear the selected value"]');
+    if (clear) { clear.click(); await wait(600); }
+  }
   const inp = await openMenu('group-input', cat);
   if (!inp) return false;
   const header = (String(dept || '') + ' > ' + String(group || '')).toUpperCase();
@@ -111,6 +175,8 @@ async function fill(job) {
     }
   } else if (!job.photos.length) missing.push('photos');
 
+  banner('Crosslister is waiting for Depop to finish reading the photos...');
+  await waitAutofill();
   banner('Crosslister is filling in this listing...');
   desc.scrollIntoView({ block: 'center' });
   desc.focus();
@@ -119,19 +185,24 @@ async function fill(job) {
 
   if (!(await pickCategory(f.dept, f.group, f.cat))) missing.push('category');
   await pause();
-  if (f.brand && !(await pick('brand-input', f.brand))) missing.push('brand (' + f.brand + ')');
+  // Brand: ours if Depop has it, otherwise "American Vintage" (also when the listing has no brand).
+  const brandOk = async () => (f.brand && await setSingle('brand-input', f.brand)) || await setSingle('brand-input', 'American Vintage');
+  if (!(await brandOk())) missing.push('brand');
   await pause();
-  if (!(await pick('condition-input', f.condition || 'Used - Excellent'))) missing.push('condition');
-  for (const c of (f.colours || []).slice(0, 2)) { await pause(); if (!(await pick('colour-input', c))) missing.push('color ' + c); }
+  if (!(await setSingle('condition-input', f.condition || 'Used - Excellent'))) missing.push('condition');
   await pause();
-  if (f.size && document.getElementById('variants-input')) {
-    if (!(await pick('variants-input', f.size))) missing.push('size (' + f.size + ')');
-  } else if (!f.size) missing.push('size');
+  for (const c of await setMulti('colour-input', f.colours || [], 2)) missing.push('color ' + c);
   await pause();
-  if (f.source && !(await pick('source-input', f.source, { type: false }))) missing.push('source');
+  // The size menu appears once a category is chosen.
+  const sizeOk = async () => !!(await waitFor(() => document.getElementById('variants-input'), 5000)) && await setSingle('variants-input', f.size);
+  if (!f.size) missing.push('size');
+  else if (!(await sizeOk())) missing.push('size (' + f.size + ')');
   await pause();
-  if (f.age && !(await pick('age-input', f.age, { type: false }))) missing.push('age');
-  for (const s of (f.styles || []).slice(0, 3)) { await pause(); if (!(await pick('style-input', s, { type: false }))) missing.push('style ' + s); }
+  if (f.source) for (const v of await setMulti('source-input', [f.source], 2, { type: false })) missing.push('source ' + v);
+  await pause();
+  if (f.age && !(await setSingle('age-input', f.age, { type: false }))) missing.push('age');
+  await pause();
+  for (const v of await setMulti('style-input', f.styles || [], 3, { type: false })) missing.push('style ' + v);
   await pause();
 
   // Parcel size (Depop's shipping size menu)
@@ -148,6 +219,17 @@ async function fill(job) {
 
   document.body.click();
   await pause(2000, 4000);
+
+  // Depop can change fields late (its photo guesses). Check brand, colors and size once more before saving.
+  const brandInp = document.getElementById('brand-input');
+  if (brandInp && (!singleSet(brandInp) || (f.brand && norm(brandInp.value) !== norm(f.brand) && norm(brandInp.value) !== norm('American Vintage')))) await brandOk();
+  const wantC = (f.colours || []).slice(0, 2).map(norm).sort().join();
+  if (wantC && chipsOf('colour-input').map((b) => norm(chipName(b))).sort().join() !== wantC) await setMulti('colour-input', f.colours, 2);
+  const sizeInp = document.getElementById('variants-input');
+  if (f.size && sizeInp && !(singleSet(sizeInp) && norm(sizeInp.value) === norm(f.size))) await sizeOk();
+  // "Post and add another" keeps the tab on the Sell page after posting; Crosslister needs it off.
+  const another = document.getElementById('post-another');
+  if (another && another.checked) { (another.closest('label') || another).click(); await wait(400); }
 
   // Still note it if you press Post yourself instead.
   document.addEventListener('click', (e) => {
@@ -168,8 +250,9 @@ async function fill(job) {
     await chrome.runtime.sendMessage({ type: 'userPressed', which: 'post', missing });
     await pause(1500, 3000);
     postBtn.click();
-    const r = await waitDone(20000);
+    const r = await waitDone(25000);
     if (r === 'modal') { chrome.runtime.sendMessage({ type: 'depopDone', which: 'post', slug: doneSlug() }); return; }
+    if (r === 'left') { const m = location.pathname.match(/^\/products\/([a-z0-9-]+)\/?$/i); chrome.runtime.sendMessage({ type: 'depopDone', which: 'post', slug: m && m[1] !== 'create' ? m[1] : '' }); return; }
     if (location.pathname.startsWith('/products/create')) {
       banner('Depop didn\u2019t post it. Check for anything marked in red' + (missing.length ? ' (also missing: ' + missing.join(', ') + ')' : '') + ', then press "Post".', 'warn');
       chrome.runtime.sendMessage({ type: 'filled', missing: ['not posted', ...missing] });
@@ -190,7 +273,7 @@ async function fill(job) {
   draftBtn.click();
   // If Depop is still on the Sell page after 15 seconds (and shows no "List another?"), the draft didn't save.
   const r = await waitDone(15000);
-  if (r === 'modal') { chrome.runtime.sendMessage({ type: 'depopDone', which: 'draft' }); return; }
+  if (r === 'modal' || r === 'left') { chrome.runtime.sendMessage({ type: 'depopDone', which: 'draft' }); return; }
   if (location.pathname.startsWith('/products/create')) {
     banner('Depop didn\u2019t save the draft. Check for anything marked in red' + (missing.length ? ' (also missing: ' + missing.join(', ') + ')' : '') + ', then press "Save as a draft".', 'warn');
     chrome.runtime.sendMessage({ type: 'filled', missing: ['draft not saved', ...missing] });
@@ -203,12 +286,15 @@ async function waitDone(ms) {
   while (Date.now() - t < ms) {
     if (!location.pathname.startsWith('/products/create')) return 'left';
     if (listAnother()) return 'modal';
+    // Depop emptied the form for a new listing: the last one went through.
+    const d = document.getElementById('description');
+    if (Date.now() - t > 4000 && d && !d.value && !document.querySelector('img[src^="blob:"]')) return 'modal';
     await wait(500);
   }
   return null;
 }
 function listAnother() {
-  return [...document.querySelectorAll('[role="dialog"],[role="alertdialog"],dialog[open],[aria-modal="true"]')].find((x) => x.offsetParent && /list another/i.test(x.innerText));
+  return [...document.querySelectorAll('[role="dialog"],[role="alertdialog"],dialog[open],[aria-modal="true"]')].find((x) => x.offsetParent && /list another|listed|is live|now live/i.test(x.innerText));
 }
 // The new listing's link, if the "List another?" box has one.
 function doneSlug() {
