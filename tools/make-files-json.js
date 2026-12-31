@@ -8,6 +8,9 @@ for (const f of ['depop.js', 'vinted.js']) {
   const buf = fs.readFileSync(path.join(__dirname, '..', 'extension', f));
   files[f] = { sha256: crypto.createHash('sha256').update(buf).digest('hex') };
 }
+let old = {};
+try { old = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'files.json'), 'utf8')); } catch {}
 const out = { version, notes, shell: Number(shell), minShell: Number(minShell), files };
+if (old.ebayServer) out.ebayServer = old.ebayServer; // keep the eBay sign-in server address
 fs.writeFileSync(path.join(__dirname, '..', 'files.json'), JSON.stringify(out, null, 2) + '\n');
 console.log(out);
