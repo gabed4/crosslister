@@ -1,0 +1,56 @@
+{
+  "manifest_version": 3,
+  "name": "Crosslister",
+  "version": "0.8.0",
+  "description": "Connects your Crosslister dashboard to Depop, Vinted and eBay: imports your Depop shop, fills in the Sell forms, lists on eBay through eBay’s official API, and updates its Depop and Vinted code from GitHub when you press Update.",
+  "permissions": [
+    "tabs",
+    "storage",
+    "identity",
+    "alarms",
+    "notifications",
+    "scripting",
+    "userScripts"
+  ],
+  "host_permissions": [
+    "https://ac66f674-6c32-4abe-80c8-65599bb2f929.frame.claudeusercontent.com/*",
+    "https://www.depop.com/*",
+    "https://media-photos.depop.com/*",
+    "https://api.ebay.com/*",
+    "https://auth.ebay.com/*",
+    "https://apim.ebay.com/*",
+    "https://www.vinted.com/*",
+    "https://raw.githubusercontent.com/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://ac66f674-6c32-4abe-80c8-65599bb2f929.frame.claudeusercontent.com/*"
+      ],
+      "js": [
+        "bridge.js"
+      ],
+      "all_frames": true,
+      "match_origin_as_fallback": true,
+      "run_at": "document_start"
+    }
+  ],
+  "action": {
+    "default_title": "Crosslister",
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icon16.png",
+      "48": "icon48.png"
+    }
+  },
+  "options_page": "options.html",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAnCHHdDyiNdoempEBQ46VWqOjtP/E71JGZBoV75B2Xtn1vfW1VuNNOSyHHS5x1X8IMuSOsBK+hFSEtVNeX+6X3Pr9NYCnovXZ1nFl+6MjR8h5p+l5XUiBm0QsORA2n33nemxbnvk/k03wLpczwonfkJZNVjm8Sdwo7vbeiIWa+delGrX0Dlq6I6D8cbyN4M3n/sSRXj1ErPKNOrXbvC4UjQYwPeqxVDTUBcyv1Qzw/nLSh/Inim9yAW0umi3BsqCEjTsP+VJJfxJ8tyIPTMiX0/DAyrfVAhWcN6bQejxLBcVU5q6klDSCdNRkEcd+hqVF4kln80MM06F2h6BaTO9uNwIDAQAB",
+  "icons": {
+    "16": "icon16.png",
+    "48": "icon48.png",
+    "128": "icon128.png"
+  }
+}

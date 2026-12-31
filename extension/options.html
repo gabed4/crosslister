@@ -1,0 +1,45 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Crosslister settings</title><style>
+body{margin:0;background:#e8ebf0;color:#11161f;font:15px/1.5 system-ui,sans-serif}
+main{max-width:620px;margin:0 auto;padding:28px 18px}
+h1{font-size:28px;margin:0 0 4px}
+h2{font-size:18px;margin:26px 0 8px}
+p{margin:0 0 12px}
+.panel{background:#fff;border:1px solid #cfc9c0;border-radius:12px;padding:18px;display:grid;gap:12px}
+label{display:grid;gap:4px;font-weight:700;font-size:13px;color:#5b554e}
+input{font:15px system-ui,sans-serif;padding:0 10px;height:40px;border:1px solid #cfc9c0;border-radius:8px;color:#11161f}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+button{font:700 14px system-ui,sans-serif;height:40px;padding:0 16px;border-radius:8px;border:1px solid #11161f;background:#fff;cursor:pointer}
+button.go{background:#2f5d9e;border-color:#2f5d9e;color:#fff}
+.note{background:#efece7;border-radius:8px;padding:10px 12px}
+.ok{background:#dcefe1;color:#1d6b3a}
+.bad{background:#f8e1db;color:#8f2412}
+.small{font-size:13px;color:#5b554e}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:520px){.grid{grid-template-columns:1fr}}
+</style></head><body><main>
+<h1>Crosslister settings</h1>
+<p class="small">Everything here stays in Chrome on this computer. It is never sent to Claude or Depop; the keys are only sent to eBay when the extension talks to eBay.</p>
+
+<h2>eBay</h2>
+<div class="panel">
+  <p id="status" class="note">Not connected.</p>
+  <label>App ID (Client ID)<input id="appId" autocomplete="off"></label>
+  <label>Cert ID (Client Secret)<input id="certId" type="password" autocomplete="off"></label>
+  <label>RuName<input id="ruName" autocomplete="off"></label>
+  <p class="small">On developer.ebay.com, set your RuName's <b>Auth accepted URL</b> to: <code id="redir"></code></p>
+  <div class="grid">
+    <label>Ship-from city<input id="city" autocomplete="off"></label>
+    <label>State (2 letters, e.g. CA)<input id="state" autocomplete="off" maxlength="2"></label>
+    <label>ZIP code<input id="zip" inputmode="numeric" autocomplete="off" maxlength="10"></label>
+  </div>
+  <div class="grid">
+    <label>Shipping policy name<input id="shipPolicy" value="3 day shipping"></label>
+    <label>Payment policy name<input id="payPolicy" value="payment"></label>
+    <label>Return policy name<input id="retPolicy" value="return"></label>
+  </div>
+  <div class="row"><button id="save">Save</button><button id="connect" class="go">Save and connect eBay</button><button id="recheck">Check policies again</button></div>
+  <p class="small">Connecting opens eBay's own sign-in page. You approve Crosslister there; the extension never sees your eBay password.</p>
+</div>
+<script src="options.js"></script>
+</main></body></html>

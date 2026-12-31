@@ -1,0 +1,14 @@
+{
+  "version": "0.8.0",
+  "notes": "First version with the Update button.",
+  "shell": 1,
+  "minShell": 1,
+  "files": {
+    "depop.js": {
+      "sha256": "5b680ad5951a43761878c4e65bfef5879c7373e423dc84c30422e6c1fbd69f6f"
+    },
+    "vinted.js": {
+      "sha256": "01cbcffb389873fe1af92c396bfc3f14a9fe0bd7721640a7182252f70a6ef042"
+    }
+  }
+}
