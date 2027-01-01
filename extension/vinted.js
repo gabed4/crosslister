@@ -6,8 +6,15 @@
   if (job.kind === 'vsales') { readSales(); return; }
   if (job.kind === 'vdelete') { vDelete(job); return; }
   if (job.kind !== 'fill' || job.site !== 'vinted') return;
-  if (!location.pathname.startsWith('/items/new')) return;
-  fill(job);
+  if (!location.pathname.startsWith('/items/new')) {
+    // Vinted moved on after Upload or Save draft (for example to your profile with an "Item listed" box): it went through.
+    if (job.pressed) {
+      const m = location.pathname.match(/^\/items\/(\d+)/);
+      setTimeout(() => chrome.runtime.sendMessage({ type: 'vintedDone', which: job.pressed, url: m ? 'https://www.vinted.com/items/' + m[1] : '' }), 1500);
+    }
+    return;
+  }
+  fill(job).catch((e) => { const msg = (e && e.message) || String(e); banner('Crosslister hit a problem filling this listing: ' + msg, 'warn'); chrome.runtime.sendMessage({ type: 'filled', missing: ['Crosslister error: ' + msg] }); });
 })();
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -309,7 +316,11 @@ async function fill(job) {
     await pause(1500, 3000);
     press(btn);
     const r = await waitDone(20000);
-    if (r === 'left') return; // Vinted moved to another page; the extension takes it from there.
+    if (r === 'left') { // Vinted moved to another page without reloading: the listing went through.
+      const m = location.pathname.match(/^\/items\/(\d+)/);
+      chrome.runtime.sendMessage({ type: 'vintedDone', which: isPost ? 'post' : 'draft', url: m ? 'https://www.vinted.com/items/' + m[1] : '' });
+      return;
+    }
     if (r === 'modal') {
       // Vinted shows "List another?" after a listing goes up, without leaving the page.
       chrome.runtime.sendMessage({ type: 'vintedDone', which: isPost ? 'post' : 'draft', url: doneLink() });
@@ -340,7 +351,7 @@ async function waitDone(ms) {
   const t = Date.now();
   while (Date.now() - t < ms) {
     if (!location.pathname.startsWith('/items/new')) return 'left';
-    const d = [...document.querySelectorAll('[role="dialog"],[role="alertdialog"],dialog[open]')].find((x) => x.offsetParent && /list another/i.test(x.innerText));
+    const d = [...document.querySelectorAll('[role="dialog"],[role="alertdialog"],dialog[open],[aria-modal="true"]')].find((x) => x.offsetParent && /list another|item listed/i.test(x.innerText));
     if (d) return 'modal';
     await wait(500);
   }

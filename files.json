@@ -1,6 +1,6 @@
 {
-  "version": "0.11.0",
-  "notes": "Faster: photos upload together, shorter waits, imports only open new or changed listings, optional Fast mode.",
+  "version": "0.11.1",
+  "notes": "Vinted: moves on to the next item when Vinted shows Item listed on your profile.",
   "shell": 4,
   "minShell": 4,
   "files": {
@@ -8,7 +8,7 @@
       "sha256": "abf2771d65273deea906a1771a458828130851272d02819bab1162dadb20b96c"
     },
     "vinted.js": {
-      "sha256": "0fabc6204a801c8634d8d128eebe61047477559810fa60239fce43f6e791fbc7"
+      "sha256": "8f58f3c981d211daf66ea00d396062bd3e937d6a7be1b02352b8c7ed6089ddf6"
     }
   },
   "ebayServer": "https://crosslister-ebay.gabedelapaz2.workers.dev"
